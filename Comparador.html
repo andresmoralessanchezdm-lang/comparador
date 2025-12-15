@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Título actualizado -->
+    <title>Asistente de Informes v4.0 (Base Estable) - Dr. Andrés Morales</title>
+    <meta name="author" content="Dr. Andrés Morales">
+    <meta name="copyright" content="© Dr. Andrés Morales - Todos los derechos reservados">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- ExcelJS CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+
+    <style>
+        /* Estilos personalizados para las clases que el JS inyecta dinámicamente */
+        
+        /* Pestaña 1: Texto Marcado */
+        .mark-deleted {
+            background-color: #fee2e2; /* red-100 */
+            text-decoration: line-through;
+            color: #991b1b; /* red-800 */
+            border-bottom: 2px solid #ef4444; /* red-500 */
+            padding: 1px 2px;
+            border-radius: 3px;
+        }
+        .mark-added {
+            background-color: #dcfce7; /* green-100 */
+            color: #166534; /* green-800 */
+            border-bottom: 2px solid #22c55e; /* green-500 */
+            font-weight: 600;
+            padding: 1px 2px;
+            border-radius: 3px;
+        }
+
+        /* Pestaña 2: Cambios Detallados */
+        .text-removed {
+            text-decoration: line-through;
+            color: #dc2626; /* red-600 */
+            background: #fee2e2; /* red-100 */
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .text-added {
+            color: #059669; /* green-700 */
+            background: #d1fae5; /* green-100 */
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        /* Clases de control para JS (Tabs y Scroll) */
+        .tab-button.active {
+            color: #4f46e5; /* indigo-700 */
+            border-bottom-color: #4f46e5; /* indigo-700 */
+            background-color: #eef2ff; /* indigo-50 */
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .scroll-to-top.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        /* Para que la fuente mono se vea bien */
+        .marked-text-content {
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.2;
+            color: #1f2937; /* gray-800 */
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            min-height: 50px; 
+        }
+    </style>
+</head>
+<body class="bg-slate-100">
+    
+    <!-- Contenedor Principal -->
+    <div class="max-w-7xl mx-auto my-8 bg-white shadow-xl rounded-2xl overflow-hidden">
+        
+        <!-- Encabezado -->
+        <div class="bg-gradient-to-r from-purple-700 to-indigo-700 text-white p-8 text-center">
+            <h1 class="text-3xl font-bold mb-2">🏥 Asistente de Informes Radiológicos</h1>
+            <p class="text-base opacity-90">Herramienta de comparación de informes</p>
+        </div>
+
+        <!-- Contenido principal (Inputs y Resultados) -->
+        <div class="p-6 md:p-8">
+            
+            <!-- Sección de Inputs -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <!-- Columna Preinforme -->
+                <div class="flex flex-col">
+                    <label class="font-semibold text-gray-700 mb-2 flex items-center gap-2 text-lg">
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold text-white bg-blue-600">1</span>
+                        Tu Preinforme (Original)
+                    </label>
+                    <textarea id="original" placeholder="Pega aquí tu preinforme original..." class="w-full min-h-[300px] p-4 border border-gray-300 rounded-lg font-mono text-sm resize-y focus:ring-2 focus:ring-purple-600 focus:border-transparent outline-none shadow-sm"></textarea>
+                    <!-- Botones de acción actualizados -->
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <button class="py-2 px-4 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-gray-500 text-white hover:bg-gray-600" onclick="pasteText('original')">📋 Pegar</button>
+                        <button class="py-2 px-4 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-gray-500 text-white hover:bg-gray-600" onclick="copyText('original')">📄 Copiar</button>
+                        <button class="py-2 px-4 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-red-600 text-white hover:bg-red-700" onclick="clearText('original')">🗑️ Borrar</button>
+                    </div>
+                </div>
+
+                <!-- Columna Corregido -->
+                <div class="flex flex-col">
+                    <label class="font-semibold text-gray-700 mb-2 flex items-center gap-2 text-lg">
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold text-white bg-green-600">2</span>
+                        Informe Corregido (Final)
+                    </label>
+                    <textarea id="corrected" placeholder="Pega aquí el informe corregido..." class="w-full min-h-[300px] p-4 border border-gray-300 rounded-lg font-mono text-sm resize-y focus:ring-2 focus:ring-green-600 focus:border-transparent outline-none shadow-sm"></textarea>
+                    <!-- Botones de acción actualizados -->
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <button class="py-2 px-4 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-gray-500 text-white hover:bg-gray-600" onclick="pasteText('corrected')">📋 Pegar</button>
+                        <button class="py-2 px-4 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-gray-500 text-white hover:bg-gray-600" onclick="copyText('corrected')">📄 Copiar</button>
+                        <button class="py-2 px-4 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-red-600 text-white hover:bg-red-700" onclick="clearText('corrected')">🗑️ Borrar</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botones de Acción Principales -->
+            <div class="text-center mb-8 border-t border-b border-gray-200 py-8">
+                <button class="text-white border-none py-3 px-10 text-base font-semibold rounded-lg cursor-pointer transition shadow-lg hover:-translate-y-0.5 active:translate-y-0 bg-gradient-to-r from-purple-700 to-indigo-700 hover:shadow-xl" onclick="compareTexts()">🔍 Comparar Informes</button>
+                <div class="flex justify-center flex-wrap gap-3 mt-4">
+                    <button class="py-2 px-5 text-sm font-semibold rounded-lg transition-transform transform active:scale-95 bg-red-600 text-white hover:bg-red-700" onclick="clearAll()">🗑️ Limpiar Todo</button>
+                    <button id="save-button" class="py-2 px-5 text-sm font-semibold rounded-lg transition-transform transform active:scale-95 bg-blue-600 text-white hover:bg-blue-700" onclick="saveComparison()">💾 Guardar Comparación</button>
+                    <button class="py-2 px-5 text-sm font-semibold rounded-lg transition-transform transform active:scale-95 bg-green-600 text-white hover:bg-green-700" onclick="exportCurrentToExcel()">📄 Exportar XLS</button>
+                </div>
+            </div>
+
+            <!-- --- ELIMINADO: Sección de Resultados de Gemini --- -->
+
+            <!-- Sección de Resultados (oculta por defecto) -->
+            <div class="hidden" id="results">
+                
+                <!-- Cabecera de Resultados y Sumario -->
+                <div class="bg-slate-50 p-6 rounded-lg mb-6 border-l-4 border-purple-600">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-bold text-gray-800">📊 Análisis de Cambios</h2>
+                        <!-- --- ELIMINADO: Botón de IA --- -->
+                    </div>
+                    <div class="flex flex-wrap gap-4" id="summary">
+                        <!-- El JS llenará esto -->
+                    </div>
+                </div>
+
+                <!-- Pestañas -->
+                <div class="flex border-b border-gray-300 mb-6">
+                    <button class="tab-button active py-3 px-6 bg-transparent border-b-4 border-transparent text-gray-500 font-semibold cursor-pointer transition-all text-base hover:text-purple-600 hover:bg-purple-50" onclick="switchTab('marked')" data-tab="marked">
+                        🖍️ Texto Marcado (Lado a Lado)
+                    </button>
+                    <button class="tab-button py-3 px-6 bg-transparent border-b-4 border-transparent text-gray-500 font-semibold cursor-pointer transition-all text-base hover:text-purple-600 hover:bg-purple-50" onclick="switchTab('detailed')" data-tab="detailed">
+                        📋 Cambios Detallados
+                    </button>
+                </div>
+
+                <!-- Contenido Pestaña 1: Texto Marcado -->
+                <div class="tab-content active" id="tab-marked">
+                    <div class="flex flex-wrap gap-x-6 gap-y-3 p-4 bg-slate-50 rounded-lg mb-6">
+                        <div class="legend-item flex items-center gap-2 text-sm">
+                            <span class="legend-color w-10 h-5 rounded border-b-4 bg-[#fee2e2] border-[#ef4444]"></span>
+                            <span>Eliminado</span>
+                        </div>
+                        <div class="legend-item flex items-center gap-2 text-sm">
+                            <span class="legend-color w-10 h-5 rounded border-b-4 bg-[#dcfce7] border-[#22c55e]"></span>
+                            <span>Agregado</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="marked-column bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4 pb-3 border-b border-gray-200 flex items-center gap-3">
+                                <span class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold text-white bg-blue-600">1</span>
+                                Tu Preinforme
+                            </h3>
+                            <div class="marked-text-content" id="markedOriginal"></div>
+                        </div>
+
+                        <div class="marked-column bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4 pb-3 border-b border-gray-200 flex items-center gap-3">
+                                <span class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold text-white bg-green-600">2</span>
+                                Informe Corregido
+                            </h3>
+                            <div class="marked-text-content" id="markedCorrected"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contenido Pestaña 2: Cambios Detallados -->
+                <div class="tab-content hidden" id="tab-detailed">
+                    <div class="space-y-6" id="comparisonGrid">
+                        <!-- El JS llenará esto. -->
+                    </div>
+                </div>
+
+                <div id="changesList" style="display: none;"></div>
+            </div>
+
+            <!-- RE-ACTIVADO: Sección de Comparaciones Guardadas (localStorage) -->
+            <div class="hidden mt-10 p-6 bg-slate-50 rounded-lg" id="savedComparisons">
+                <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
+                    📚 Comparaciones Guardadas 
+                    <span class="text-base text-gray-500 font-medium" id="savedCount">(0)</span>
+                </h3>
+                <div id="savedList" class="space-y-3 mb-6">
+                    <!-- El JS llenará esto -->
+                </div>
+                <div class="flex flex-wrap gap-4 justify-center pt-6 border-t border-gray-200">
+                    <button class="py-2 px-5 text-sm font-semibold rounded-lg transition-transform transform active:scale-95 bg-green-600 text-white hover:bg-green-700" onclick="exportAllToExcel()">📄 Exportar Todas (XLS)</button>
+                    <button class="py-2 px-5 text-sm font-semibold rounded-lg transition-transform transform active:scale-95 bg-red-600 text-white hover:bg-red-700" onclick="clearAllSaved()">🗑️ Borrar Todas</button>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <!-- Botón de Volver Arriba -->
+    <button class="scroll-to-top hidden fixed bottom-8 right-8 w-12 h-12 bg-gradient-to-r from-purple-700 to-indigo-700 text-white rounded-full cursor-pointer items-center justify-center text-2xl shadow-lg transition-all opacity-0 hover:-translate-y-0.5 hover:shadow-xl" id="scrollToTopBtn" onclick="scrollToTop()" title="Volver al inicio">
+        ↑
+    </button>
+
+    <!-- Footer -->
+    <footer class="text-center p-6 text-gray-500 text-xs bg-slate-100 mt-10">
+        <strong>Creado por Dr. Andrés Morales</strong><br>
+        © Todos los derechos reservados<br>
+        <span class="text-xs opacity-80">Esta herramienta está protegida por derechos de autor. Prohibida su reproducción o modificación sin autorización.</span>
+    </footer>
+
+    
+    
+    <!-- 
+    ==================================================================
+    SCRIPT (LÓGICA DE LA APLICACIÓN)
+    ==================================================================
+    -->
+    <script>
+        // ==================================================================
+        // --- CONFIGURACIÓN DE GUARDADO LOCAL ---
+        // ==================================================================
+        
+        let currentComparison = null;
+        let savedComparisons = []; // Se usará localStorage
+
+        // ==================================================================
+        // --- FIN CONFIGURACIÓN ---
+        // ==================================================================
+
+
+        // Protección contra copia de código (disuasivo)
+        document.addEventListener('DOMContentLoaded', function() {
+            // Deshabilitar clic derecho
+            document.addEventListener('contextmenu', function(e) {
+                //e.preventDefault();
+                //alert('⚠️ Esta herramienta está protegida.\n© Dr. Andrés Morales - Todos los derechos reservados');
+                //return false;
+            });
+
+            // Deshabilitar atajos de teclado para ver código
+            document.addEventListener('keydown', function(e) {
+                // F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+U, Ctrl+S
+                if (e.keyCode === 123 || 
+                    (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74)) ||
+                    (e.ctrlKey && e.keyCode === 85) ||
+                    (e.ctrlKey && e.keyCode === 83)) {
+                    //e.preventDefault();
+                    //alert('⚠️ Acceso restringido.\n© Dr. Andrés Morales - Todos los derechos reservados');
+                    //return false;
+                }
+            });
+
+            document.body.style.userSelect = 'auto';
+            document.body.style.webkitUserSelect = 'auto';
+        });
+
+        // Cargar comparaciones guardadas al iniciar
+        window.onload = function() {
+            loadSavedComparisons(); // RE-ACTIVADO
+            initScrollToTop();
+            
+            // Marca de agua en consola
+            console.log('%c🏥 Asistente de Informes Radiológicos', 'color: #6d28d9; font-size: 20px; font-weight: bold;');
+            console.log('%c© Dr. Andrés Morales - Todos los derechos reservados', 'color: #4f46e5; font-size: 14px;');
+            console.log('%cEsta herramienta está protegida por derechos de autor.', 'color: #ef4444; font-size: 12px;');
+        };
+
+        // Función para manejar el botón de scroll to top
+        function initScrollToTop() {
+            const scrollBtn = document.getElementById('scrollToTopBtn');
+            
+            window.addEventListener('scroll', function() {
+                if (window.pageYOffset > 300) {
+                    scrollBtn.classList.add('show');
+                } else {
+                    scrollBtn.classList.remove('show');
+                }
+            });
+        }
+
+        function scrollToTop() {
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        }
+
+        // Funciones de gestión de texto
+        async function pasteText(textareaId) {
+            try {
+                const text = await navigator.clipboard.readText();
+                document.getElementById(textareaId).value = text;
+            } catch (err) {
+                alert('No se pudo pegar el texto. Por favor, usa Ctrl+V manualmente.');
+            }
+        }
+
+        async function copyText(textareaId) {
+            const textarea = document.getElementById(textareaId);
+            try {
+                await navigator.clipboard.writeText(textarea.value);
+                alert('✓ Texto copiado al portapapeles');
+            } catch (err) {
+                textarea.select();
+                document.execCommand('copy');
+                alert('✓ Texto copiado al portapapeles');
+            }
+        }
+
+        function clearText(textareaId) {
+            if (confirm('¿Estás seguro de que quieres borrar este texto?')) {
+                document.getElementById(textareaId).value = '';
+            }
+        }
+
+        function clearAll() {
+            if (confirm('¿Estás seguro de que quieres borrar todo el contenido y los resultados?')) {
+                document.getElementById('original').value = '';
+                document.getElementById('corrected').value = '';
+                document.getElementById('results').classList.remove('show');
+                document.getElementById('results').classList.add('hidden');
+                // --- ELIMINADO: closeGeminiResults(); ---
+                currentComparison = null;
+            }
+        }
+
+        // ==================================================================
+        // --- INICIO: LÓGICA DE GUARDADO LOCAL (localStorage) ---
+        // ==================================================================
+
+        // Funciones de guardado
+        function saveComparison() {
+            if (!currentComparison) {
+                alert('⚠️ Primero debes realizar una comparación antes de guardarla.');
+                return;
+            }
+
+            const title = prompt('Nombre para esta comparación (ej: "RMN Cerebro - Caso 1"):');
+            if (!title) return; // El usuario canceló
+
+            const savedItem = {
+                id: Date.now(),
+                title: title,
+                date: new Date().toLocaleString('es-AR'),
+                original: document.getElementById('original').value,
+                corrected: document.getElementById('corrected').value,
+                results: currentComparison
+            };
+
+            savedComparisons.push(savedItem);
+            saveToBrowser();
+            displaySavedComparisons();
+            alert('✓ Comparación guardada exitosamente (en este navegador)');
+        }
+
+        function saveToBrowser() {
+            try {
+                const dataStr = JSON.stringify(savedComparisons);
+                localStorage.setItem('radiologyComparisons', dataStr);
+            } catch (e) {
+                console.error('Error al guardar en localStorage:', e);
+                alert('Error: No se pudieron guardar los datos. El almacenamiento puede estar lleno.');
+            }
+        }
+
+        function loadSavedComparisons() {
+            try {
+                const savedData = localStorage.getItem('radiologyComparisons');
+                if (savedData) {
+                    savedComparisons = JSON.parse(savedData);
+                    displaySavedComparisons();
+                }
+            } catch (e) {
+                console.error('Error al cargar desde localStorage:', e);
+                savedComparisons = [];
+            }
+        }
+
+        function displaySavedComparisons() {
+            const savedSection = document.getElementById('savedComparisons');
+            const savedList = document.getElementById('savedList');
+            const savedCount = document.getElementById('savedCount');
+
+            if (savedComparisons.length === 0) {
+                savedSection.style.display = 'none';
+                return;
+            }
+
+            savedSection.style.display = 'block';
+            savedCount.textContent = `(${savedComparisons.length})`;
+
+            // Clases de Tailwind para los botones
+            const btnSecondary = "py-1 px-3 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-gray-500 text-white hover:bg-gray-600";
+            const btnSuccess = "py-1 px-3 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-green-600 text-white hover:bg-green-700";
+            const btnDanger = "py-1 px-3 text-xs font-semibold rounded-lg transition-transform transform active:scale-95 bg-red-600 text-white hover:bg-red-700";
+            // --- ELIMINADO: btnDocx ---
+
+
+            savedList.innerHTML = savedComparisons.map(item => `
+                <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm flex flex-wrap justify-between items-center gap-4">
+                    <div class="flex-1">
+                        <div class="font-semibold text-gray-800">${escapeHtml(item.title)}</div>
+                        <div class="text-xs text-gray-500 mt-1">📅 ${item.date}</div>
+                        <div class="text-xs text-purple-700 mt-1">
+                            ${item.results.stats.totalChanges} cambios: 
+                            <span style="color: #166534;">${item.results.stats.added}</span>, 
+                            <span style="color: #991b1b;">${item.results.stats.removed}</span>, 
+                            <span style="color: #854d0e;">${item.results.stats.modified}</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="${btnSecondary}" onclick="loadComparison(${item.id})">📂 Cargar</button>
+                        <button class="${btnSuccess}" onclick="exportToExcel(${item.id})">📄 XLS</button>
+                        <button class="${btnDanger}" onclick="deleteComparison(${item.id})">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function loadComparison(id) {
+            const item = savedComparisons.find(c => c.id === id);
+            if (!item) return;
+
+            document.getElementById('original').value = item.original;
+            document.getElementById('corrected').value = item.corrected;
+            currentComparison = item.results;
+            displayResults(item.results);
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteComparison(id) {
+            if (!confirm('¿Estás seguro de que quieres eliminar esta comparación?')) return;
+
+            savedComparisons = savedComparisons.filter(c => c.id !== id);
+            saveToBrowser();
+            displaySavedComparisons();
+        }
+
+        function clearAllSaved() {
+            if (!confirm('¿Estás seguro de que quieres eliminar TODAS las comparaciones guardadas?')) return;
+
+            savedComparisons = [];
+            saveToBrowser();
+            displaySavedComparisons();
+            alert('✓ Todas las comparaciones han sido eliminadas');
+        }
+
+        // ==================================================================
+        // --- FIN: LÓGICA DE GUARDADO LOCAL ---
+        // ==================================================================
+
+
+        // --- INICIO SECCIÓN DE EXPORTACIÓN (EXCEL) ---
+        
+        async function exportCurrentToExcel() {
+            if (!currentComparison) {
+                alert('⚠️ Primero debes realizar una comparación antes de exportarla.');
+                return;
+            }
+
+            const title = prompt('Nombre para este documento (ej: "RMN Cerebro - Caso 1"):', 'Comparacion_Informe');
+            if (!title) return;
+
+            const tempItem = {
+                id: Date.now(),
+                title: title,
+                date: new Date().toLocaleString('es-AR'),
+                original: document.getElementById('original').value,
+                corrected: document.getElementById('corrected').value,
+                results: currentComparison
+            };
+
+            await generateExcelDocument(tempItem);
+        }
+
+        async function exportToExcel(id) {
+            const item = savedComparisons.find(c => c.id === id);
+            if (!item) return;
+            await generateExcelDocument(item);
+        }
+
+        async function exportAllToExcel() {
+            if (savedComparisons.length === 0) {
+                alert('⚠️ No hay comparaciones guardadas para exportar.');
+                return;
+            }
+            for (const item of savedComparisons) {
+                await generateExcelDocument(item);
+                await new Promise(resolve => setTimeout(resolve, 300)); // Pequeña pausa
+            }
+        }
+
+        function buildRichTextForExcel(sequentialChanges, type) {
+            const richText = [];
+            
+            // Definir los estilos de fuente
+            const fonts = {
+                normal: { name: 'Courier New', size: 10, color: { argb: 'FF000000' } },
+                added: { name: 'Courier New', size: 10, color: { argb: 'FF065F46' }, bold: true },
+                removed: { name: 'Courier New', size: 10, color: { argb: 'FF991B1B' }, strike: true },
+                modifiedOld: { name: 'Courier New', size: 10, color: { argb: 'FF92400E' } },
+                modifiedNew: { name: 'Courier New', size: 10, color: { argb: 'FF1E40AF' }, bold: true }
+            };
+
+            sequentialChanges.forEach(change => {
+                const oldText = (change.oldText || '') + '\n'; // Siempre añadir salto de línea
+                const newText = (change.newText || '') + '\n';
+
+                if (type === 'original') {
+                    switch (change.type) {
+                        case 'same':
+                            richText.push({ text: oldText, font: fonts.normal });
+                            break;
+                        case 'removed':
+                            richText.push({ text: oldText, font: fonts.removed });
+                            break;
+                        case 'modified':
+                            richText.push({ text: oldText, font: fonts.modifiedOld });
+                            break;
+                        case 'added':
+                            if (newText.trim() !== '') {
+                                richText.push({ text: '\n', font: fonts.normal });
+                            }
+                            break;
+                    }
+                } else if (type === 'corrected') {
+                     switch (change.type) {
+                        case 'same':
+                            richText.push({ text: newText, font: fonts.normal });
+                            break;
+                        case 'added':
+                            richText.push({ text: newText, font: fonts.added });
+                            break;
+                        case 'modified':
+                            richText.push({ text: newText, font: fonts.modifiedNew });
+                            break;
+                        case 'removed':
+                            if (oldText.trim() !== '') {
+                                richText.push({ text: '\n', font: fonts.normal });
+                            }
+                            break;
+                    }
+                }
+            });
+            
+            return richText;
+        }
+
+        async function generateExcelDocument(item) {
+            try {
+                // LLAMADA A LA LIBRERÍA CARGADA
+                const workbook = new ExcelJS.Workbook();
+                const sheet = workbook.addWorksheet('Comparación');
+
+                // 1. Configurar Columnas
+                sheet.columns = [
+                    { header: 'Tu Preinforme', key: 'original', width: 80 },
+                    { header: 'Informe Corregido', key: 'corrected', width: 80 }
+                ];
+
+                // 2. Estilizar Cabecera (Fila 1)
+                sheet.getRow(1).font = { bold: true, size: 14, name: 'Calibri' };
+                sheet.getCell('A1').fill = { type: 'pattern', pattern:'solid', fgColor:{argb:'FFE0E7FF'} };
+                sheet.getCell('B1').fill = { type: 'pattern', pattern:'solid', fgColor:{argb:'FFE0E7FF'} };
+
+                // 3. Construir el Rich Text para cada celda
+                const originalRichText = buildRichTextForExcel(item.results.sequentialChanges, 'original');
+                const correctedRichText = buildRichTextForExcel(item.results.sequentialChanges, 'corrected');
+
+                // 4. Agregar los datos a UNA SOLA FILA (Fila 2)
+                sheet.addRow({
+                    original: { richText: originalRichText },
+                    corrected: { richText: correctedRichText }
+                });
+
+                // 5. Estilizar la Fila de Datos (Fila 2)
+                const dataRow = sheet.getRow(2);
+                dataRow.alignment = { wrapText: true, vertical: 'top', horizontal: 'left' };
+                
+                // 6. Añadir Estadísticas (más abajo)
+                sheet.getCell('A4').value = {
+                    richText: [{ text: '📊 Resumen de Cambios', font: { size: 16, bold: true, name: 'Calibri', color: { argb: 'FF4f46e5'} } }]
+                };
+                sheet.getCell('A5').value = `Total de cambios: ${item.results.stats.totalChanges}`;
+                sheet.getCell('A6').value = `Agregados: ${item.results.stats.added}`;
+                sheet.getCell('A7').value = `Eliminados: ${item.results.stats.removed}`;
+                sheet.getCell('A8').value = `Modificados: ${item.results.stats.modified}`;
+                
+                // 7. Generar y descargar el archivo .xlsx
+                const buffer = await workbook.xlsx.writeBuffer();
+                const blob = new Blob([buffer], { 
+                    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+                });
+                
+                // Usar la función genérica de descarga
+                downloadBlob(blob, `${item.title.replace(/[^a-z0-Nuev9]/gi, '_')}_${item.id}.xlsx`);
+
+                console.log(`✓ Documento Excel generado: ${item.title}`);
+                
+            } catch (error) {
+                console.error('Error al generar documento Excel:', error);
+                alert('❌ Error al generar el documento Excel. Revisa la consola para más detalles.');
+            }
+        }
+        // --- FIN SECCIÓN DE EXPORTACIÓN (EXCEL) ---
+
+        // --- ELIMINADO: SECCIÓN DE EXPORTACIÓN (DOCX) ---
+
+        /**
+         * Función de ayuda genérica para descargar un Blob
+         */
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            setTimeout(() => {
+                URL.revokeObjectURL(url);
+            }, 100);
+        }
+
+        // --- FIN: NUEVAS FUNCIONES DE EXPORTACIÓN (DOCX) ---
+
+
+        // --- INICIO DE LA LÓGICA DE COMPARACIÓN (REESCRITA) ---
+
+        function findLCS(arr1, arr2) {
+            const m = arr1.length;
+            const n = arr2.length;
+            const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+            
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    if (arr1[i - 1] === arr2[j - 1]) {
+                        dp[i][j] = dp[i - 1][j - 1] + 1;
+                    } else {
+                        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                    }
+                }
+            }
+            
+            // Reconstruir LCS
+            const lcs = [];
+            let i = m, j = n;
+            while (i > 0 && j > 0) {
+                if (arr1[i - 1] === arr2[j - 1]) {
+                    lcs.unshift(arr1[i - 1]);
+                    i--;
+                    j--;
+                } else if (dp[i - 1][j] > dp[i][j - 1]) {
+                    i--;
+                } else {
+                    j--;
+                }
+            }
+            return lcs;
+        }
+
+        function highlightWordDifferences(oldText, newText) {
+            const oldWords = oldText.split(/(\s+)/); // Mantener espacios como tokens
+            const newWords = newText.split(/(\s+)/);
+            const lcs = findLCS(oldWords, newWords);
+            
+            const oldHighlighted = [];
+            const newHighlighted = [];
+            
+            let oldIdx = 0, newIdx = 0, lcsIdx = 0;
+
+            while (oldIdx < oldWords.length || newIdx < newWords.length) {
+                if (lcsIdx < lcs.length && oldIdx < oldWords.length && oldWords[oldIdx] === lcs[lcsIdx] && newIdx < newWords.length && newWords[newIdx] === lcs[lcsIdx]) {
+                    // Común
+                    oldHighlighted.push(escapeHtml(oldWords[oldIdx]));
+                    newHighlighted.push(escapeHtml(newWords[newIdx]));
+                    oldIdx++;
+                    newIdx++;
+                    lcsIdx++;
+                } else {
+                    // Diferencia encontrada
+                    if (oldIdx < oldWords.length && (lcsIdx >= lcs.length || oldWords[oldIdx] !== lcs[lcsIdx])) {
+                        if (oldWords[oldIdx].trim().length > 0) {
+                             oldHighlighted.push(`<span class="text-removed">${escapeHtml(oldWords[oldIdx])}</span>`);
+                        } else {
+                             oldHighlighted.push(escapeHtml(oldWords[oldIdx])); // Preservar espacio
+                        }
+                        oldIdx++;
+                    }
+                    if (newIdx < newWords.length && (lcsIdx >= lcs.length || newWords[newIdx] !== lcs[lcsIdx])) {
+                         if (newIdx < newWords.length && newWords[newIdx].trim().length > 0) {
+                            newHighlighted.push(`<span class="text-added">${escapeHtml(newWords[newIdx])}</span>`);
+                         } else {
+                            newHighlighted.push(escapeHtml(newWords[newIdx])); // Preservar espacio
+                         }
+                        newIdx++;
+                    }
+                }
+            }
+            
+            return {
+                oldHighlighted: oldHighlighted.join(''),
+                newHighlighted: newHighlighted.join('')
+            };
+        }
+        
+        function compareTexts() {
+            const original = document.getElementById('original').value;
+            const corrected = document.getElementById('corrected').value;
+
+            if (original.trim() === '' && corrected.trim() === '') {
+                alert('Ambos campos están vacíos.');
+                return;
+            }
+            
+            const originalLines = original.split('\n');
+            const correctedLines = corrected.split('\n');
+            
+            const lcs = findLCS(originalLines, correctedLines);
+            
+            let changes = [];
+            let stats = { totalChanges: 0, added: 0, removed: 0, modified: 0 };
+            
+            let origIdx = 0;
+            let corrIdx = 0;
+            let lcsIdx = 0;
+            
+            while (origIdx < originalLines.length || corrIdx < correctedLines.length) {
+                const origLine = originalLines[origIdx];
+                const corrLine = correctedLines[corrIdx];
+
+                // Manejar el final de un archivo mientras el otro continúa
+                if (origIdx >= originalLines.length) {
+                    changes.push({ type: 'added', newText: corrLine || '', correctedLineNumber: corrIdx + 1 });
+                    stats.added++;
+                    corrIdx++;
+                    continue;
+                }
+                if (corrIdx >= correctedLines.length) {
+                    changes.push({ type: 'removed', oldText: origLine || '', originalLineNumber: origIdx + 1 });
+                    stats.removed++;
+                    origIdx++;
+                    continue;
+                }
+
+                if (lcsIdx < lcs.length && origLine === lcs[lcsIdx] && corrLine === lcs[lcsIdx]) {
+                    // Línea Idéntica
+                    changes.push({
+                        type: 'same',
+                        oldText: origLine,
+                        newText: corrLine,
+                        originalLineNumber: origIdx + 1,
+                        correctedLineNumber: corrIdx + 1
+                    });
+                    origIdx++;
+                    corrIdx++;
+                    lcsIdx++;
+                } else {
+                    // Diferencia encontrada
+                    const nextOrigInLCS = lcsIdx < lcs.length ? originalLines.indexOf(lcs[lcsIdx], origIdx) : -1;
+                    const nextCorrInLCS = lcsIdx < lcs.length ? correctedLines.indexOf(lcs[lcsIdx], corrIdx) : -1;
+
+                    if (nextOrigInLCS === origIdx && nextCorrInLCS !== corrIdx) {
+                        // Línea Agregada
+                        changes.push({
+                            type: 'added',
+                            newText: corrLine,
+                            correctedLineNumber: corrIdx + 1
+                        });
+                        stats.added++;
+                        corrIdx++;
+                    } else if (nextCorrInLCS === corrIdx && nextOrigInLCS !== origIdx) {
+                        // Línea Eliminada
+                        changes.push({
+                            type: 'removed',
+                            oldText: origLine,
+                            originalLineNumber: origIdx + 1
+                        });
+                        stats.removed++;
+                        origIdx++;
+                    } else {
+                        // Línea Modificada
+                        changes.push({
+                            type: 'modified',
+                            oldText: origLine,
+                            newText: corrLine,
+                            originalLineNumber: origIdx + 1,
+                            correctedLineNumber: corrIdx + 1
+                        });
+                        stats.modified++;
+                        origIdx++;
+                        corrIdx++;
+                    }
+                }
+            }
+            
+            stats.totalChanges = stats.added + stats.removed + stats.modified;
+
+            const filteredChanges = changes.filter(c => {
+                if (c.type === 'same') {
+                    return false;
+                }
+                // Manejar texto indefinido o nulo
+                const oldText = c.oldText || '';
+                const newText = c.newText || '';
+                
+                if (c.type === 'added') {
+                    return newText.trim() !== '';
+                }
+                if (c.type === 'removed') {
+                    return oldText.trim() !== '';
+                }
+                if (c.type === 'modified') {
+                    return oldText.trim() !== '' || newText.trim() !== '';
+                }
+                return false; 
+            });
+
+            const results = {
+                changes: filteredChanges, // Pestaña 2: solo cambios reales
+                sequentialChanges: changes, // Pestaña 1: todos los eventos
+                stats: stats
+            };
+            
+            currentComparison = results;
+            displayResults(results);
+        }
+
+        // --- CORRECCIÓN: Función 'switchTab' ahora es robusta ---
+        // Función para cambiar entre pestañas
+        function switchTab(tabName) {
+            // 1. Quitar 'active' de todos los botones y contenido
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+                content.classList.add('hidden');
+            });
+
+            // 2. Añadir 'active' al botón y contenido correctos
+            const activeButton = document.querySelector(`.tab-button[data-tab="${tabName}"]`);
+            const activeContent = document.getElementById(`tab-${tabName}`);
+
+            if (activeButton) {
+                activeButton.classList.add('active');
+            }
+            if (activeContent) {
+                activeContent.classList.add('active');
+                activeContent.classList.remove('hidden');
+            }
+        }
+
+
+        // NUEVA FUNCIÓN para crear la vista dividida y alineada
+        function generateSplitView(sequentialChanges) {
+            let originalHTML = '';
+            let correctedHTML = '';
+            
+            if (!sequentialChanges || sequentialChanges.length === 0) {
+                 return {
+                    original: '<div class="text-gray-400 italic p-5">Sin datos</div>',
+                    corrected: '<div class="text-gray-400 italic p-5">Sin datos</div>'
+                };
+            }
+
+            sequentialChanges.forEach(change => {
+                const emptyLine = '<span class="opacity-20 select-none">&nbsp;</span>\n'; // Placeholder para alinear
+                
+                switch (change.type) {
+                    case 'same':
+                        originalHTML += (escapeHtml(change.oldText) || '&nbsp;') + '\n';
+                        correctedHTML += (escapeHtml(change.newText) || '&nbsp;') + '\n';
+                        break;
+                    case 'added':
+                        originalHTML += emptyLine;
+                        correctedHTML += `<span class="mark-added">${escapeHtml(change.newText) || '&nbsp;'}</span>\n`;
+                        break;
+                    case 'removed':
+                        originalHTML += `<span class="mark-deleted">${escapeHtml(change.oldText) || '&nbsp;'}</span>\n`;
+                        correctedHTML += emptyLine;
+                        break;
+                    case 'modified':
+                        // --- ¡MODIFICACIÓN CLAVE PARA MAYOR PRECISIÓN! ---
+                        // En lugar de pintar toda la línea de amarillo/azul,
+                        // usamos el comparador a nivel de palabra para mostrar
+                        // las diferencias en rojo/verde DENTRO de la línea.
+                        const highlighted = highlightWordDifferences(change.oldText, change.newText);
+                        
+                        originalHTML += (highlighted.oldHighlighted || '&nbsp;') + '\n';
+                        correctedHTML += (highlighted.newHighlighted || '&nbsp;') + '\n';
+                        // --- FIN DE LA MODIFICACIÓN ---
+                        break;
+                }
+            });
+
+            return {
+                original: originalHTML || '<span class="opacity-20">&nbsp;</span>',
+                corrected: correctedHTML || '<span class="opacity-20">&nbsp;</span>'
+            };
+        }
+
+        // Función para poblar la pestaña "Cambios Detallados"
+        function generateDetailedView(changes) {
+            if (changes.length === 0) {
+                return `
+                    <div class="change-card bg-white border border-green-200 rounded-lg shadow-sm overflow-hidden">
+                        <div class="p-10 text-center">
+                            <div class="text-5xl mb-4">✅</div>
+                            <h3 class="text-xl font-semibold text-green-700 mb-2">¡Perfecto!</h3>
+                            <p class="text-gray-600">No se encontraron diferencias entre los informes.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            let cardsHTML = '';
+            changes.forEach((change, index) => {
+                const changeNum = index + 1;
+                let icon = '', badgeClass = '', badgeText = '', contentHTML = '';
+                
+                // Clases de Tailwind para las tarjetas de cambio
+                const cardBase = "change-card bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden";
+                const headerBase = "change-header p-4 bg-slate-50 border-b border-gray-200 flex justify-between items-center";
+                const titleBase = "change-title text-base font-semibold text-gray-700 flex items-center gap-2";
+                const badgeBase = "change-badge text-xs font-semibold uppercase px-3 py-1 rounded-full";
+                const contentBlock = "p-5 space-y-4";
+                const blockBase = "content-block p-3 rounded-md border-l-4";
+                const labelBase = "block-label text-xs font-bold uppercase mb-1";
+                const textBase = "block-text font-mono text-sm";
+                const lineInfo = "line-info text-xs text-gray-400 mt-1";
+
+                if (change.type === 'modified') {
+                    icon = '✏️';
+                    badgeClass = 'bg-yellow-100 text-yellow-800';
+                    badgeText = 'Modificado';
+                    
+                    const highlighted = highlightWordDifferences(change.oldText, change.newText);
+                    
+                    contentHTML = `
+                        <div class="md:grid md:grid-cols-2 md:gap-4 ${contentBlock}">
+                            <div class="${blockBase} bg-red-50 border-red-500">
+                                <div class="${labelBase} text-red-700">❌ Tu versión</div>
+                                <div class="${textBase}">${highlighted.oldHighlighted || '&nbsp;'}</div>
+                                <div class="${lineInfo}">Línea ${change.originalLineNumber}</div>
+                            </div>
+                            <div class="${blockBase} bg-green-50 border-green-500">
+                                <div class="${labelBase} text-green-700">✅ Versión corregida</div>
+                                <div class="${textBase}">${highlighted.newHighlighted || '&nbsp;'}</div>
+                                <div class="${lineInfo}">Línea ${change.correctedLineNumber}</div>
+                            </div>
+                        </div>
+                    `;
+                } else if (change.type === 'added') {
+                    icon = '➕';
+                    badgeClass = 'bg-green-100 text-green-800';
+                    badgeText = 'Agregado';
+                    contentHTML = `
+                        <div class="${contentBlock}">
+                            <div class="${blockBase} bg-green-50 border-green-500">
+                                <div class="block-label ${labelBase} text-green-700">✅ Contenido agregado</div>
+                                <div class="${textBase}">${escapeHtml(change.newText) || '&nbsp;'}</div>
+                                <div class="${lineInfo}">Línea ${change.correctedLineNumber}</div>
+                            </div>
+                        </div>
+                    `;
+                } else if (change.type === 'removed') {
+                    icon = '🗑️';
+                    badgeClass = 'bg-red-100 text-red-800';
+                    badgeText = 'Eliminado';
+                    contentHTML = `
+                        <div class="${contentBlock}">
+                            <div class="${blockBase} bg-red-50 border-red-500">
+                                <div class="block-label ${labelBase} text-red-700">❌ En tu preinforme</div>
+                                <div class="${textBase}">${escapeHtml(change.oldText) || '&nbsp;'}</div>
+                                <div class="${lineInfo}">Línea ${change.originalLineNumber}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                cardsHTML += `
+                    <div class="${cardBase}">
+                        <div class="${headerBase}">
+                            <div class="${titleBase}"><span class="text-xl">${icon}</span><span>Cambio ${changeNum}</span></div>
+                            <span class="${badgeBase} ${badgeClass}">${badgeText}</span>
+                        </div>
+                        ${contentHTML}
+                    </div>
+                `;
+            });
+            return cardsHTML;
+        }
+
+        function displayResults(data) {
+            const resultsDiv = document.getElementById('results');
+            const summaryDiv = document.getElementById('summary');
+            const markedOriginalDiv = document.getElementById('markedOriginal');
+            const markedCorrectedDiv = document.getElementById('markedCorrected');
+            const comparisonGridDiv = document.getElementById('comparisonGrid');
+
+            // 1. Mostrar estadísticas (con clases de Tailwind)
+            const statBase = "stat flex-1 bg-white p-4 rounded-lg shadow-sm border border-gray-200 min-w-[150px]";
+            const labelBase = "stat-label text-xs text-gray-500 uppercase font-semibold mb-1";
+            const valueBase = "stat-value text-3xl font-bold text-gray-800";
+
+            summaryDiv.innerHTML = `
+                <div class="${statBase}">
+                    <div class="${labelBase}">Total de Cambios</div>
+                    <div class="${valueBase}">${data.stats.totalChanges}</div>
+                </div>
+                <div class="${statBase}">
+                    <div class="${labelBase}">Agregados</div>
+                    <div class="${valueBase} text-green-600">${data.stats.added}</div>
+                </div>
+                <div class="${statBase}">
+                    <div class="${labelBase}">Eliminados</div>
+                    <div class="${valueBase} text-red-600">${data.stats.removed}</div>
+                </div>
+                <div class="${statBase}">
+                    <div class="${labelBase}">Modificados</div>
+                    <div class="${valueBase} text-yellow-600">${data.stats.modified}</div>
+                </div>
+            `;
+
+            // 2. Generar Pestaña 1: Vista Dividida (Texto Marcado)
+            const splitView = generateSplitView(data.sequentialChanges);
+            markedOriginalDiv.innerHTML = splitView.original;
+            markedCorrectedDiv.innerHTML = splitView.corrected;
+            
+            // 3. Generar Pestaña 2: Cambios Detallados
+            comparisonGridDiv.innerHTML = generateDetailedView(data.changes);
+
+            // Mostrar resultados
+            resultsDiv.classList.add('show');
+            resultsDiv.classList.remove('hidden');
+            
+            // Asegurarse de que la primera pestaña esté activa
+            switchTab('marked'); 
+            
+            resultsDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function escapeHtml(text) {
+            if (typeof text !== 'string') {
+                return '';
+            }
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        // --- FIN DE LA LÓGICA DE COMPARACIÓN ---
+
+        
+        // --- ELIMINADO: SECCIÓN DE FUNCIONES DE GEMINI API ---
+
+    </script>
+</body>
+</html>
